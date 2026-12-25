@@ -29,29 +29,31 @@
             @click:row="(_, { item }) => selectAutobase(item.autobase_id)"
           >
             <template #item.actions="{ item }">
-              <v-btn
-                icon="mdi-eye"
-                size="small"
-                variant="text"
-                color="primary"
-                title="Открыть карточку"
-                @click.stop="selectAutobase(item.autobase_id)"
-              />
-              <v-btn
-                icon="mdi-pencil"
-                size="small"
-                variant="text"
-                title="Редактировать"
-                @click.stop="openBaseDialog(item)"
-              />
-              <v-btn
-                icon="mdi-delete"
-                size="small"
-                variant="text"
-                color="error"
-                title="Удалить"
-                @click.stop="deleteAutobase(item)"
-              />
+              <div class="d-flex flex-nowrap justify-end">
+                <v-btn
+                  icon="mdi-eye"
+                  size="small"
+                  variant="text"
+                  color="primary"
+                  title="Открыть карточку"
+                  @click.stop="selectAutobase(item.autobase_id)"
+                />
+                <v-btn
+                  icon="mdi-pencil"
+                  size="small"
+                  variant="text"
+                  title="Редактировать"
+                  @click.stop="openBaseDialog(item)"
+                />
+                <v-btn
+                  icon="mdi-delete"
+                  size="small"
+                  variant="text"
+                  color="error"
+                  title="Удалить"
+                  @click.stop="deleteAutobase(item)"
+                />
+              </div>
             </template>
           </v-data-table>
         </v-card>
@@ -66,19 +68,21 @@
             item-value="garage_id"
           >
             <template #item.actions="{ item }">
-              <v-btn
-                icon="mdi-pencil"
-                size="small"
-                variant="text"
-                @click="openGarageDialog(item)"
-              />
-              <v-btn
-                icon="mdi-delete"
-                size="small"
-                variant="text"
-                color="error"
-                @click="deleteGarage(item)"
-              />
+              <div class="d-flex flex-nowrap justify-end">
+                <v-btn
+                  icon="mdi-pencil"
+                  size="small"
+                  variant="text"
+                  @click="openGarageDialog(item)"
+                />
+                <v-btn
+                  icon="mdi-delete"
+                  size="small"
+                  variant="text"
+                  color="error"
+                  @click="deleteGarage(item)"
+                />
+              </div>
             </template>
           </v-data-table>
         </v-card>

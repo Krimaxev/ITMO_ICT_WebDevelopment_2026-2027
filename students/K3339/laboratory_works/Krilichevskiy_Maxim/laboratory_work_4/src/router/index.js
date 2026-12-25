@@ -8,7 +8,10 @@ import AutobasesView from '@/views/AutobasesView.vue'
 import CarsView from '@/views/CarsView.vue'
 import StaffView from '@/views/StaffView.vue'
 import ReferencesView from '@/views/ReferencesView.vue'
-import ComingSoonView from '@/views/ComingSoonView.vue'
+import WaybillsView from '@/views/WaybillsView.vue'
+import DistributionSheetsView from '@/views/DistributionSheetsView.vue'
+import QueriesView from '@/views/QueriesView.vue'
+import ReportView from '@/views/ReportView.vue'
 
 const routes = [
   {
@@ -60,25 +63,25 @@ const routes = [
   {
     path: '/waybills',
     name: 'waybills',
-    component: ComingSoonView,
+    component: WaybillsView,
     meta: { requiresAuth: true, title: 'Путевые листы' },
   },
   {
     path: '/sheets',
     name: 'sheets',
-    component: ComingSoonView,
+    component: DistributionSheetsView,
     meta: { requiresAuth: true, title: 'Раздаточные ведомости' },
   },
   {
     path: '/queries',
     name: 'queries',
-    component: ComingSoonView,
+    component: QueriesView,
     meta: { requiresAuth: true, title: 'Аналитические запросы' },
   },
   {
     path: '/report',
     name: 'report',
-    component: ComingSoonView,
+    component: ReportView,
     meta: { requiresAuth: true, title: 'Отчёт по ГСМ' },
   },
 ]

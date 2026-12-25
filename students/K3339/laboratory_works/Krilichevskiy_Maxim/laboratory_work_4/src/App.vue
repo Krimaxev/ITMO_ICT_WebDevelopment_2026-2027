@@ -9,7 +9,6 @@
     >
       <v-list-item
         title="Учёт ГСМ"
-        subtitle="Вариант 17 · ЛР4"
         prepend-icon="mdi-gas-station"
         class="py-3"
       />

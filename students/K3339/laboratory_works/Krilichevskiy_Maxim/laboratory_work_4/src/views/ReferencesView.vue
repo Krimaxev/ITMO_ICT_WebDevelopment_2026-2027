@@ -14,7 +14,7 @@
       <v-window v-model="tab">
         <!-- Вкладка: Виды ГСМ -->
         <v-window-item value="fuelTypes">
-          <v-card-title class="d-flex align-center justify-space-between">
+          <v-card-title class="d-flex align-center justify-space-between flex-wrap ga-2">
             <span>Справочник видов ГСМ</span>
             <v-btn color="primary" prepend-icon="mdi-plus" @click="openFuelDialog()">
               Добавить вид ГСМ
@@ -33,7 +33,7 @@
 
         <!-- Вкладка: Контрагенты -->
         <v-window-item value="counterparties">
-          <v-card-title class="d-flex align-center justify-space-between">
+          <v-card-title class="d-flex align-center justify-space-between flex-wrap ga-2">
             <span>Контрагенты (грузоотправители и грузополучатели)</span>
             <v-btn color="primary" prepend-icon="mdi-plus" @click="openCpDialog()">
               Добавить контрагента

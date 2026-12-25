@@ -29,9 +29,18 @@
               hide-details
             />
           </v-col>
-          <v-col cols="12" sm="auto" class="d-flex ga-2">
+          <v-col cols="12" sm="auto" class="d-flex flex-wrap ga-2 align-center">
             <v-btn color="primary" :loading="loading" prepend-icon="mdi-file-chart" @click="loadReport">
               Сформировать отчёт
+            </v-btn>
+            <v-btn
+              v-if="report"
+              color="success"
+              variant="tonal"
+              prepend-icon="mdi-file-pdf-box"
+              @click="downloadPdf"
+            >
+              Скачать PDF
             </v-btn>
             <v-btn
               v-if="report"
@@ -42,6 +51,9 @@
             >
               Печать
             </v-btn>
+            <span v-if="lastUpdated" class="text-caption text-medium-emphasis ml-2">
+              Обновлено в {{ lastUpdated }}
+            </span>
           </v-col>
         </v-row>
       </v-card-text>
@@ -56,7 +68,7 @@
       <!-- Итоги по предприятию -->
       <v-row class="mb-4">
         <v-col cols="12" sm="4">
-          <v-card elevation="2" color="primary" variant="tonal">
+          <v-card elevation="2" color="primary" variant="tonal" class="h-100">
             <v-card-text>
               <div class="text-caption">Итого по предприятию (литры)</div>
               <div class="text-h5 font-weight-bold">{{ formatNum(report.enterprise_totals.total_liters) }} л</div>
@@ -64,7 +76,7 @@
           </v-card>
         </v-col>
         <v-col cols="12" sm="4">
-          <v-card elevation="2" color="secondary" variant="tonal">
+          <v-card elevation="2" color="secondary" variant="tonal" class="h-100">
             <v-card-text>
               <div class="text-caption">Итого по предприятию (килограммы)</div>
               <div class="text-h5 font-weight-bold">{{ formatNum(report.enterprise_totals.total_kilograms) }} кг</div>
@@ -72,7 +84,7 @@
           </v-card>
         </v-col>
         <v-col cols="12" sm="4">
-          <v-card elevation="2" color="success" variant="tonal">
+          <v-card elevation="2" color="success" variant="tonal" class="h-100">
             <v-card-text>
               <div class="text-caption">Общая стоимость ГСМ</div>
               <div class="text-h5 font-weight-bold">{{ formatNum(report.enterprise_totals.total_cost) }} ₽</div>
@@ -169,7 +181,11 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import pdfMake from 'pdfmake/build/pdfmake'
+import pdfFonts from 'pdfmake/build/vfs_fonts'
 import { api, extractApiError } from '@/api/client'
+
+pdfMake.addVirtualFileSystem(pdfFonts)
 
 const today = new Date().toISOString().slice(0, 10)
 const startDate = ref(`${today.slice(0, 4)}-01-01`)
@@ -178,6 +194,7 @@ const endDate = ref(today)
 const report = ref(null)
 const loading = ref(false)
 const error = ref('')
+const lastUpdated = ref('')
 
 function formatNum(val) {
   return Number(val || 0).toFixed(2)
@@ -220,11 +237,138 @@ async function loadReport() {
       params: { start_date: startDate.value, end_date: endDate.value },
     })
     report.value = data
+    lastUpdated.value = new Date().toLocaleTimeString('ru-RU')
   } catch (err) {
     error.value = extractApiError(err, 'Не удалось сформировать отчёт.')
   } finally {
     loading.value = false
   }
+}
+
+function downloadPdf() {
+  if (!report.value) return
+
+  const content = [
+    { text: 'Сводный отчёт о выдаче ГСМ', style: 'title' },
+    {
+      text: `Период: с ${startDate.value} по ${endDate.value}`,
+      style: 'subtitle',
+      margin: [0, 0, 0, 12],
+    },
+    {
+      table: {
+        widths: ['*', '*', '*'],
+        body: [
+          [
+            { text: 'Итого литров', style: 'tableHeader' },
+            { text: 'Итого килограммов', style: 'tableHeader' },
+            { text: 'Общая стоимость', style: 'tableHeader' },
+          ],
+          [
+            { text: `${formatNum(report.value.enterprise_totals.total_liters)} л`, bold: true },
+            { text: `${formatNum(report.value.enterprise_totals.total_kilograms)} кг`, bold: true },
+            { text: `${formatNum(report.value.enterprise_totals.total_cost)} ₽`, bold: true },
+          ],
+        ],
+      },
+      layout: 'lightHorizontalLines',
+      margin: [0, 0, 0, 16],
+    },
+  ]
+
+  for (const group of groupedByAutobase.value) {
+    content.push({
+      text: `Автобаза: ${group.code}`,
+      style: 'sectionHeader',
+      margin: [0, 8, 0, 6],
+    })
+
+    const sheetRows = [
+      [
+        { text: 'Ведомость', style: 'tableHeader' },
+        { text: 'Дата', style: 'tableHeader' },
+        { text: 'Авто', style: 'tableHeader', alignment: 'center' },
+        { text: 'Отпуск по видам ГСМ', style: 'tableHeader' },
+      ],
+    ]
+
+    for (const sheet of group.sheets) {
+      const fuelText = sheet.fuelRows.length
+        ? sheet.fuelRows
+            .map(
+              (r) =>
+                `${r.fuel_type}: ${formatNum(r.total_liters)} л / ${formatNum(r.total_kilograms)} кг — ${formatNum(r.total_cost)} ₽`,
+            )
+            .join('\n')
+        : 'Нет позиций'
+      sheetRows.push([
+        sheet.number,
+        sheet.date,
+        { text: String(sheet.car_count), alignment: 'center' },
+        fuelText,
+      ])
+    }
+
+    content.push({
+      table: {
+        headerRows: 1,
+        widths: ['auto', 'auto', 'auto', '*'],
+        body: sheetRows,
+      },
+      layout: 'lightHorizontalLines',
+      margin: [0, 0, 0, 8],
+    })
+
+    const fuelRows = [
+      [
+        { text: 'Вид ГСМ', style: 'tableHeader' },
+        { text: 'Литры', style: 'tableHeader', alignment: 'right' },
+        { text: 'Килограммы', style: 'tableHeader', alignment: 'right' },
+        { text: 'Стоимость', style: 'tableHeader', alignment: 'right' },
+      ],
+    ]
+
+    for (const row of group.fuelByAutobase) {
+      fuelRows.push([
+        row.fuel_type,
+        { text: formatNum(row.total_liters), alignment: 'right' },
+        { text: formatNum(row.total_kilograms), alignment: 'right' },
+        { text: `${formatNum(row.total_cost)} ₽`, alignment: 'right' },
+      ])
+    }
+
+    fuelRows.push([
+      { text: `Итого по автобазе ${group.code}`, bold: true },
+      { text: formatNum(group.totals.total_liters), bold: true, alignment: 'right' },
+      { text: formatNum(group.totals.total_kilograms), bold: true, alignment: 'right' },
+      { text: `${formatNum(group.totals.total_cost)} ₽`, bold: true, alignment: 'right' },
+    ])
+
+    content.push({
+      table: {
+        headerRows: 1,
+        widths: ['*', 'auto', 'auto', 'auto'],
+        body: fuelRows,
+      },
+      layout: 'lightHorizontalLines',
+      margin: [0, 0, 0, 14],
+    })
+  }
+
+  const docDefinition = {
+    content,
+    defaultStyle: { font: 'Roboto', fontSize: 10 },
+    styles: {
+      title: { fontSize: 16, bold: true, margin: [0, 0, 0, 4] },
+      subtitle: { fontSize: 11, color: '#555555' },
+      sectionHeader: { fontSize: 13, bold: true, color: '#1565C0' },
+      tableHeader: { bold: true, fillColor: '#EEEEEE' },
+    },
+  }
+
+  pdfMake
+    .createPdf(docDefinition)
+    .download(`fuel-report_${startDate.value}_${endDate.value}.pdf`)
 }
 
 function printReport() {

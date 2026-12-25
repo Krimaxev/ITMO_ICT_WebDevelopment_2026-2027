@@ -120,9 +120,9 @@
                   <td>{{ issue.fuel_type_name }}</td>
                   <td class="text-right">{{ issue.liters }}</td>
                   <td class="text-right">{{ issue.kilograms }}</td>
-                  <td class="text-right">{{ issue.price_per_liter }} ₽</td>
-                  <td class="text-right">{{ formatMoney(Number(issue.liters) * Number(issue.price_per_liter)) }}</td>
-                  <td class="text-right no-print">
+                  <td class="text-right text-no-wrap">{{ issue.price_per_liter }} ₽</td>
+                  <td class="text-right text-no-wrap">{{ formatMoney(Number(issue.liters) * Number(issue.price_per_liter)) }}</td>
+                  <td class="text-right text-no-wrap no-print">
                     <v-btn icon="mdi-pencil" size="x-small" variant="text" @click="openIssueDialog(issue)" />
                     <v-btn icon="mdi-delete" size="x-small" variant="text" color="error" @click="deleteIssue(issue)" />
                   </td>
@@ -139,7 +139,7 @@
                   <td class="text-right">{{ sheetTotals.liters.toFixed(2) }}</td>
                   <td class="text-right">{{ sheetTotals.kilograms.toFixed(2) }}</td>
                   <td />
-                  <td class="text-right">{{ formatMoney(sheetTotals.cost) }}</td>
+                  <td class="text-right text-no-wrap">{{ formatMoney(sheetTotals.cost) }}</td>
                   <td class="no-print" />
                 </tr>
               </tfoot>
