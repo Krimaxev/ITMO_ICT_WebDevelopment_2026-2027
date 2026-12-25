@@ -1,16 +1,163 @@
+from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
-from .models import AutoBase, Driver, FuelType, FuelIssue, Waybill
+from .models import (
+    AutoBase,
+    Car,
+    Counterparty,
+    DistributionSheet,
+    Driver,
+    Employee,
+    FuelIssue,
+    FuelType,
+    Garage,
+    Waybill,
+)
+
+User = get_user_model()
+
+
+# Профиль текущего пользователя для Djoser (/api/auth/users/me/).
+class CurrentUserSerializer(serializers.ModelSerializer):
+    employee_id = serializers.SerializerMethodField()
+    employee_position = serializers.SerializerMethodField()
+    garage_id = serializers.SerializerMethodField()
+    garage_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields = (
+            "id",
+            "username",
+            "email",
+            "first_name",
+            "last_name",
+            "employee_id",
+            "employee_position",
+            "garage_id",
+            "garage_name",
+        )
+        read_only_fields = ("id", "username")
+
+    def get_employee_id(self, obj):
+        emp = getattr(obj, "employee", None)
+        return emp.employee_id if emp else None
+
+    def get_employee_position(self, obj):
+        emp = getattr(obj, "employee", None)
+        return emp.position if emp else None
+
+    def get_garage_id(self, obj):
+        emp = getattr(obj, "employee", None)
+        return emp.garage_id if emp else None
+
+    def get_garage_name(self, obj):
+        emp = getattr(obj, "employee", None)
+        return emp.garage.name if emp else None
 
 
 # Передаёт код и название автобазы вместе с числом её автомобилей.
 class AutoBaseSummarySerializer(serializers.ModelSerializer):
     car_count = serializers.IntegerField(read_only=True)
+    garage_count = serializers.IntegerField(read_only=True)
+    driver_count = serializers.IntegerField(read_only=True)
 
     # Задаёт модель автобазы и поля краткого ответа.
     class Meta:
         model = AutoBase
-        fields = ("code", "name", "car_count")
+        fields = (
+            "autobase_id",
+            "code",
+            "name",
+            "address",
+            "car_count",
+            "garage_count",
+            "driver_count",
+        )
+
+
+# Гараж автобазы.
+class GarageSerializer(serializers.ModelSerializer):
+    autobase_name = serializers.CharField(source="autobase.name", read_only=True)
+
+    class Meta:
+        model = Garage
+        fields = ("garage_id", "autobase", "autobase_name", "name", "address")
+
+
+# Автомобиль автобазы.
+class CarSerializer(serializers.ModelSerializer):
+    autobase_name = serializers.CharField(source="autobase.name", read_only=True)
+
+    class Meta:
+        model = Car
+        fields = ("car_id", "autobase", "autobase_name", "reg_number", "brand")
+
+
+# Полный сериализатор водителя автобазы.
+class DriverSerializer(serializers.ModelSerializer):
+    autobase_name = serializers.CharField(source="autobase.name", read_only=True)
+
+    class Meta:
+        model = Driver
+        fields = (
+            "driver_id",
+            "autobase",
+            "autobase_name",
+            "last_name",
+            "first_name",
+            "patronymic",
+        )
+
+
+# Детальная карточка автобазы: гаражи, автомобили и водители.
+class AutoBaseDetailSerializer(serializers.ModelSerializer):
+    garages = GarageSerializer(many=True, read_only=True)
+    cars = CarSerializer(many=True, read_only=True)
+    drivers = DriverSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = AutoBase
+        fields = (
+            "autobase_id",
+            "code",
+            "name",
+            "address",
+            "garages",
+            "cars",
+            "drivers",
+        )
+
+
+# Сотрудник гаража (в т.ч. заправщик).
+class EmployeeSerializer(serializers.ModelSerializer):
+    garage_name = serializers.CharField(source="garage.name", read_only=True)
+    autobase_id = serializers.IntegerField(source="garage.autobase_id", read_only=True)
+    autobase_name = serializers.CharField(source="garage.autobase.name", read_only=True)
+    username = serializers.CharField(source="user.username", read_only=True, default=None)
+
+    class Meta:
+        model = Employee
+        fields = (
+            "employee_id",
+            "garage",
+            "garage_name",
+            "autobase_id",
+            "autobase_name",
+            "user",
+            "username",
+            "last_name",
+            "first_name",
+            "patronymic",
+            "position",
+        )
+
+
+# Контрагент (грузоотправитель / грузополучатель).
+class CounterpartySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Counterparty
+        fields = ("counterparty_id", "name", "address")
 
 
 # Передаёт идентификатор и ФИО водителя.
@@ -117,7 +264,7 @@ class FuelTypeSerializer(serializers.ModelSerializer):
         return value
 
 
-# Задаёт общий набор полей путевого листа.
+# Задаёт общий набор полей путевого листа (с проверками пробега и дежурства).
 class WaybillSerializer(serializers.ModelSerializer):
     # Выбирает поля модели путевого листа для сериализации.
     class Meta:
@@ -129,38 +276,180 @@ class WaybillSerializer(serializers.ModelSerializer):
             "total_mileage", "loaded_mileage", "duty_days", "duty_hours",
         )
 
+    def validate(self, attrs):
+        total = attrs.get(
+            "total_mileage",
+            self.instance.total_mileage if self.instance else None,
+        )
+        loaded = attrs.get(
+            "loaded_mileage",
+            self.instance.loaded_mileage if self.instance else None,
+        )
+        if loaded is not None and loaded < 0:
+            raise serializers.ValidationError({
+                "loaded_mileage": "Пробег с грузом не может быть отрицательным.",
+            })
+        if total is not None and loaded is not None and loaded > total:
+            raise serializers.ValidationError({
+                "loaded_mileage": "Пробег с грузом не может превышать общий пробег.",
+            })
 
-# Показывает ФИО и идентификатор водителя вложенным объектом.
+        duty_days = attrs.get(
+            "duty_days",
+            self.instance.duty_days if self.instance else None,
+        )
+        duty_hours = attrs.get(
+            "duty_hours",
+            self.instance.duty_hours if self.instance else None,
+        )
+        if duty_days is None and duty_hours is None:
+            raise serializers.ValidationError({
+                "duty_days": "Укажите количество дней или часов в наряде.",
+            })
+        if duty_hours is not None and duty_hours < 0:
+            raise serializers.ValidationError({
+                "duty_hours": "Часы в наряде не могут быть отрицательными.",
+            })
+        return attrs
+
+
+# Показывает ФИО водителя и читаемые названия связанных сущностей.
 class WaybillWithDriverSerializer(WaybillSerializer):
     driver = DriverSummarySerializer(read_only=True)
+    car_display = serializers.CharField(source="car.__str__", read_only=True)
+    car_autobase_id = serializers.IntegerField(source="car.autobase_id", read_only=True)
+    shipper_name = serializers.CharField(source="shipper.name", read_only=True)
+    consignee_name = serializers.CharField(source="consignee.name", read_only=True)
+
+    class Meta(WaybillSerializer.Meta):
+        fields = WaybillSerializer.Meta.fields + (
+            "car_display",
+            "car_autobase_id",
+            "shipper_name",
+            "consignee_name",
+        )
 
 
 # Форматирует выдачу ГСМ, вложенную в ответ о путевом листе.
 class WaybillFuelIssueSerializer(serializers.ModelSerializer):
     fuel_type_name = serializers.CharField(source="fuel_type.name", read_only=True)
+    sheet_number = serializers.CharField(source="sheet.number", read_only=True)
+    sheet_date = serializers.DateField(source="sheet.date", read_only=True)
 
     # Выбирает название ГСМ, количество и цену за литр для строки выдачи.
     class Meta:
         model = FuelIssue
-        fields = ("fuel_type_name", "liters", "kilograms", "price_per_liter")
+        fields = (
+            "issue_id",
+            "sheet",
+            "sheet_number",
+            "sheet_date",
+            "fuel_type",
+            "fuel_type_name",
+            "liters",
+            "kilograms",
+            "price_per_liter",
+        )
 
 
 # Возвращает путевой лист вместе со списком выдач топлива.
-class WaybillWithFuelSerializer(WaybillSerializer):
+class WaybillWithFuelSerializer(WaybillWithDriverSerializer):
     fuel_issues = WaybillFuelIssueSerializer(many=True, read_only=True)
 
     # Расширяет базовый список полей вложенными выдачами.
-    class Meta(WaybillSerializer.Meta):
-        fields = WaybillSerializer.Meta.fields + ("fuel_issues",)
+    class Meta(WaybillWithDriverSerializer.Meta):
+        fields = WaybillWithDriverSerializer.Meta.fields + ("fuel_issues",)
 
 
-# Используется для получения и частичного обновления отдельного путевого листа.
+# Используется для получения и обновления отдельного путевого листа.
 class WaybillDetailSerializer(WaybillWithFuelSerializer):
-    driver = DriverSummarySerializer(read_only=True)
+    pass
 
-    # Определяет поля, которые нельзя изменить через детальный маршрут.
-    class Meta(WaybillWithFuelSerializer.Meta):
-        read_only_fields = (
-            "waybill_id", "number", "issue_date", "car", "shipper", "consignee",
-            "total_mileage", "loaded_mileage", "duty_days", "duty_hours",
+
+# Позиция раздаточной ведомости (выдача ГСМ).
+class FuelIssueSerializer(serializers.ModelSerializer):
+    waybill_number = serializers.CharField(source="waybill.number", read_only=True)
+    car_display = serializers.CharField(source="waybill.car.__str__", read_only=True)
+    driver_name = serializers.CharField(source="waybill.driver.__str__", read_only=True)
+    fuel_type_name = serializers.CharField(source="fuel_type.name", read_only=True)
+    price_per_liter = serializers.DecimalField(
+        max_digits=10, decimal_places=2, required=False,
+    )
+
+    class Meta:
+        model = FuelIssue
+        fields = (
+            "issue_id",
+            "sheet",
+            "waybill",
+            "waybill_number",
+            "car_display",
+            "driver_name",
+            "fuel_type",
+            "fuel_type_name",
+            "liters",
+            "kilograms",
+            "price_per_liter",
         )
+
+    def validate(self, attrs):
+        sheet = attrs.get("sheet", self.instance.sheet if self.instance else None)
+        waybill = attrs.get("waybill", self.instance.waybill if self.instance else None)
+        fuel_type = attrs.get("fuel_type", self.instance.fuel_type if self.instance else None)
+        liters = attrs.get("liters", self.instance.liters if self.instance else None)
+        kilograms = attrs.get("kilograms", self.instance.kilograms if self.instance else None)
+
+        if "price_per_liter" not in attrs and fuel_type is not None and self.instance is None:
+            attrs["price_per_liter"] = fuel_type.price_per_liter
+
+        price = attrs.get(
+            "price_per_liter",
+            self.instance.price_per_liter if self.instance else None,
+        )
+
+        if liters is not None and liters < 0:
+            raise serializers.ValidationError({"liters": "Литры не могут быть отрицательными."})
+        if kilograms is not None and kilograms < 0:
+            raise serializers.ValidationError({"kilograms": "Килограммы не могут быть отрицательными."})
+        if price is not None and price < 0:
+            raise serializers.ValidationError({"price_per_liter": "Цена не может быть отрицательной."})
+
+        if sheet and waybill and sheet.garage.autobase_id != waybill.car.autobase_id:
+            raise serializers.ValidationError({
+                "waybill": "Автомобиль путевого листа и гараж ведомости должны принадлежать одной автобазе.",
+            })
+        return attrs
+
+
+# Раздаточная ведомость гаража с вложенными позициями выдачи.
+class DistributionSheetSerializer(serializers.ModelSerializer):
+    garage_name = serializers.CharField(source="garage.name", read_only=True)
+    autobase_id = serializers.IntegerField(source="garage.autobase_id", read_only=True)
+    autobase_name = serializers.CharField(source="garage.autobase.name", read_only=True)
+    fueler_name = serializers.CharField(source="fueler.__str__", read_only=True)
+    issues = FuelIssueSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = DistributionSheet
+        fields = (
+            "sheet_id",
+            "number",
+            "date",
+            "garage",
+            "garage_name",
+            "autobase_id",
+            "autobase_name",
+            "fueler",
+            "fueler_name",
+            "issues",
+        )
+
+    def validate(self, attrs):
+        garage = attrs.get("garage", self.instance.garage if self.instance else None)
+        fueler = attrs.get("fueler", self.instance.fueler if self.instance else None)
+        if garage and fueler:
+            if fueler.garage_id != garage.garage_id or fueler.position.lower() != "заправщик":
+                raise serializers.ValidationError({
+                    "fueler": "Ведомость должен подписывать заправщик того же гаража (должность «заправщик»).",
+                })
+        return attrs
