@@ -690,7 +690,7 @@
   <a href="#pdf" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Сводный отчёт по ГСМ и экспорт в PDF
+        Сводный отчёт по ГСМ и печать / PDF
       
     </span>
   </a>
@@ -881,7 +881,7 @@
   <a href="#pdf" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Сводный отчёт по ГСМ и экспорт в PDF
+        Сводный отчёт по ГСМ и печать / PDF
       
     </span>
   </a>
@@ -939,7 +939,7 @@
 <h2 id="_1">Цель работы</h2>
 <p>Овладеть практическими навыками разработки одностраничного клиентского веб-приложения (SPA) средствами Vue.js и настройки его взаимодействия с серверным REST API из лабораторной работы №3.</p>
 <h2 id="_2">Используемые средства и структура проекта</h2>
-<p>Клиентская часть разработана на стеке <strong>Vue 3</strong>, <strong>Vite 6</strong>, <strong>Vue Router 4</strong>, <strong>Vuetify 3</strong> (<code>@mdi/font</code>), <strong>Axios</strong> и <strong>pdfmake</strong> (выгрузка сводного отчёта в PDF с поддержкой кириллицы). Серверная часть из ЛР3 (Django 5.2 + Django REST Framework + Djoser) дополнена поддержкой CORS (<code>django-cors-headers</code>) и CRUD-эндпоинтами для всех сущностей предметной области.</p>
+<p>Клиентская часть разработана на стеке <strong>Vue 3 (Options API)</strong>, <strong>Vite 6</strong>, <strong>Vue Router 4</strong>, <strong>Vuetify 3</strong> (<code>@mdi/font</code>) и <strong>Axios</strong>. Серверная часть из ЛР3 (Django 5.2 + Django REST Framework + Djoser) дополнена поддержкой CORS (<code>django-cors-headers</code>) и CRUD-эндпоинтами для всех сущностей предметной области.</p>
 <pre><code class="language-text">students/K3339/laboratory_works/Krilichevskiy_Maxim/
 └── laboratory_work_4/
     ├── index.html
@@ -950,12 +950,13 @@
     └── src/
         ├── main.js
         ├── App.vue
-        ├── api/
-        │   └── client.js
-        ├── stores/
-        │   └── auth.js
+        ├── api.js
         ├── router/
         │   └── index.js
+        ├── components/
+        │   ├── AutobaseCard.vue
+        │   ├── WaybillCard.vue
+        │   └── SheetCard.vue
         └── views/
             ├── LoginView.vue
             ├── RegisterView.vue
@@ -976,10 +977,10 @@
 <li><code>corsheaders.middleware.CorsMiddleware</code> размещён первым в списке <code>MIDDLEWARE</code> (до <code>CommonMiddleware</code>);</li>
 <li>в <code>CORS_ALLOWED_ORIGINS</code> разрешены источники <code>http://localhost:5173</code> и <code>http://127.0.0.1:5173</code>.</li>
 </ul>
-<p>На стороне клиента в <code>src/api/client.js</code> создан единый экземпляр <code>axios</code>:</p>
+<p>На стороне клиента в <code>src/api.js</code> создан единый экземпляр <code>axios</code>:</p>
 <ul>
 <li>перехватчик запросов (<code>interceptors.request</code>) автоматически добавляет заголовок <code>Authorization: Token &lt;токен&gt;</code> из <code>localStorage</code> ко всем защищённым запросам;</li>
-<li>функция <code>extractApiError</code> преобразует ответы валидации DRF (в том числе ошибки <code>400</code>, <code>401</code> и <code>409 Conflict</code> при удалении связанных записей) в понятные сообщения интерфейса.</li>
+<li>функция <code>errorText</code> преобразует ответы валидации DRF (в том числе ошибки <code>400</code>, <code>401</code> и <code>409 Conflict</code> при удалении связанных записей) в понятные сообщения интерфейса.</li>
 </ul>
 <p>В <code>src/router/index.js</code> настроен навигационный guard <code>router.beforeEach</code>: неавторизованный пользователь при обращении к защищённым маршрутам перенаправляется на <code>/login</code>.</p>
 <h2 id="_3">Реализованные интерфейсы</h2>
@@ -1056,7 +1057,7 @@
 <tr>
 <td><strong>Отчёт</strong></td>
 <td><code>/report</code></td>
-<td>Сводный отчёт за период по ведомостям каждой автобазы с количеством и стоимостью ГСМ и итогами по предприятию, печатная форма и экспорт в PDF (<code>pdfmake</code>)</td>
+<td>Сводный отчёт за период по ведомостям каждой автобазы с количеством и стоимостью ГСМ и итогами по предприятию, печатная форма (<code>window.print()</code>)</td>
 <td><code>GET /api/reports/fuel-distribution/</code></td>
 </tr>
 </tbody>
@@ -1072,7 +1073,7 @@
 <p><a href="../images/sheets.png"><img alt="Раздаточные ведомости" src="../images/sheets.png" /></a></p>
 <h3 id="_9">Аналитические запросы</h3>
 <p><a href="../images/queries.png"><img alt="Аналитические запросы" src="../images/queries.png" /></a></p>
-<h3 id="pdf">Сводный отчёт по ГСМ и экспорт в PDF</h3>
+<h3 id="pdf">Сводный отчёт по ГСМ и печать / PDF</h3>
 <p><a href="../images/report.png"><img alt="Сводный отчёт по ГСМ" src="../images/report.png" /></a></p>
 <h3 id="_10">Профиль сотрудника</h3>
 <p><a href="../images/profile.png"><img alt="Профиль сотрудника" src="../images/profile.png" /></a></p>
