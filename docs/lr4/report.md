@@ -10,7 +10,7 @@
 
 ## Используемые средства и структура проекта
 
-Клиентская часть разработана на стеке **Vue 3**, **Vite 6**, **Vue Router 4**, **Vuetify 3** (`@mdi/font`), **Axios** и **pdfmake** (выгрузка сводного отчёта в PDF с поддержкой кириллицы). Серверная часть из ЛР3 (Django 5.2 + Django REST Framework + Djoser) дополнена поддержкой CORS (`django-cors-headers`) и CRUD-эндпоинтами для всех сущностей предметной области.
+Клиентская часть разработана на стеке **Vue 3 (Options API)**, **Vite 6**, **Vue Router 4**, **Vuetify 3** (`@mdi/font`) и **Axios**. Серверная часть из ЛР3 (Django 5.2 + Django REST Framework + Djoser) дополнена поддержкой CORS (`django-cors-headers`) и CRUD-эндпоинтами для всех сущностей предметной области.
 
 ```text
 students/K3339/laboratory_works/Krilichevskiy_Maxim/
@@ -23,12 +23,13 @@ students/K3339/laboratory_works/Krilichevskiy_Maxim/
     └── src/
         ├── main.js
         ├── App.vue
-        ├── api/
-        │   └── client.js
-        ├── stores/
-        │   └── auth.js
+        ├── api.js
         ├── router/
         │   └── index.js
+        ├── components/
+        │   ├── AutobaseCard.vue
+        │   ├── WaybillCard.vue
+        │   └── SheetCard.vue
         └── views/
             ├── LoginView.vue
             ├── RegisterView.vue
@@ -51,10 +52,10 @@ students/K3339/laboratory_works/Krilichevskiy_Maxim/
 - `corsheaders.middleware.CorsMiddleware` размещён первым в списке `MIDDLEWARE` (до `CommonMiddleware`);
 - в `CORS_ALLOWED_ORIGINS` разрешены источники `http://localhost:5173` и `http://127.0.0.1:5173`.
 
-На стороне клиента в `src/api/client.js` создан единый экземпляр `axios`:
+На стороне клиента в `src/api.js` создан единый экземпляр `axios`:
 
 - перехватчик запросов (`interceptors.request`) автоматически добавляет заголовок `Authorization: Token <токен>` из `localStorage` ко всем защищённым запросам;
-- функция `extractApiError` преобразует ответы валидации DRF (в том числе ошибки `400`, `401` и `409 Conflict` при удалении связанных записей) в понятные сообщения интерфейса.
+- функция `errorText` преобразует ответы валидации DRF (в том числе ошибки `400`, `401` и `409 Conflict` при удалении связанных записей) в понятные сообщения интерфейса.
 
 В `src/router/index.js` настроен навигационный guard `router.beforeEach`: неавторизованный пользователь при обращении к защищённым маршрутам перенаправляется на `/login`.
 
@@ -72,7 +73,7 @@ students/K3339/laboratory_works/Krilichevskiy_Maxim/
 | **Путевые листы** | `/waybills` | Оформление, редактирование и удаление рейсов; карточка рейса с выданными видами ГСМ | `GET/POST /api/waybills/`, `GET /api/waybills/with-fuel/`, `GET/PATCH/DELETE /api/waybills/{id}/` |
 | **Раздаточные ведомости** | `/sheets` | Оформление ведомости гаража заправщиком, добавление позиций выдачи по путевым листам той же автобазы, автоподстановка цены ГСМ, итоги и печать (`window.print()`) | `CRUD /api/distribution-sheets/`, `CRUD /api/fuel-issues/` |
 | **Запросы** | `/queries` | Пять аналитических запросов варианта: авто по автобазам, заправки в те же дни, топливо по путевым листам за период, топливо по видам ГСМ за период, история заправок водителя | `GET /api/autobases/`, `GET /api/drivers/{id}/same-day-refuelings/`, `GET /api/fuel/by-waybill/`, `GET /api/fuel/by-type/`, `GET /api/drivers/{id}/refuelings/` |
-| **Отчёт** | `/report` | Сводный отчёт за период по ведомостям каждой автобазы с количеством и стоимостью ГСМ и итогами по предприятию, печатная форма и экспорт в PDF (`pdfmake`) | `GET /api/reports/fuel-distribution/` |
+| **Отчёт** | `/report` | Сводный отчёт за период по ведомостям каждой автобазы с количеством и стоимостью ГСМ и итогами по предприятию, печатная форма (`window.print()`) | `GET /api/reports/fuel-distribution/` |
 
 ## Скриншоты интерфейсов
 
@@ -96,7 +97,7 @@ students/K3339/laboratory_works/Krilichevskiy_Maxim/
 
 [![Аналитические запросы](images/queries.png)](images/queries.png)
 
-### Сводный отчёт по ГСМ и экспорт в PDF
+### Сводный отчёт по ГСМ и печать / PDF
 
 [![Сводный отчёт по ГСМ](images/report.png)](images/report.png)
 

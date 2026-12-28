@@ -1,234 +1,148 @@
 <template>
-  <div>
-    <v-alert v-if="error" type="error" variant="tonal" class="mb-4" closable @click:close="error = ''">
-      {{ error }}
-    </v-alert>
+  <v-card class="pa-3">
+    <v-alert v-if="error" type="error" class="mb-3">{{ error }}</v-alert>
 
-    <v-card elevation="2">
-      <v-tabs v-model="tab" color="primary">
-        <v-tab value="fuelTypes">Виды ГСМ</v-tab>
-        <v-tab value="counterparties">Контрагенты</v-tab>
-      </v-tabs>
-      <v-divider />
+    <v-tabs v-model="tab" color="primary" class="mb-3">
+      <v-tab value="fuel">Виды ГСМ</v-tab>
+      <v-tab value="cp">Контрагенты</v-tab>
+    </v-tabs>
 
-      <v-window v-model="tab">
-        <!-- Вкладка: Виды ГСМ -->
-        <v-window-item value="fuelTypes">
-          <v-card-title class="d-flex align-center justify-space-between flex-wrap ga-2">
-            <span>Справочник видов ГСМ</span>
-            <v-btn color="primary" prepend-icon="mdi-plus" @click="openFuelDialog()">
-              Добавить вид ГСМ
-            </v-btn>
-          </v-card-title>
-          <v-data-table :headers="fuelHeaders" :items="fuelTypes" :loading="loading" item-value="fuel_type_id">
-            <template #item.price_per_liter="{ item }">
-              {{ item.price_per_liter }} ₽/л
-            </template>
-            <template #item.actions="{ item }">
-              <v-btn icon="mdi-pencil" size="small" variant="text" @click="openFuelDialog(item)" />
-              <v-btn icon="mdi-delete" size="small" variant="text" color="error" @click="deleteFuel(item)" />
-            </template>
-          </v-data-table>
-        </v-window-item>
+    <div v-if="tab === 'fuel'">
+      <v-form class="d-flex flex-wrap ga-2 mb-3" @submit.prevent="saveFuel">
+        <v-text-field v-model="fuelForm.name" label="Название (АИ-95)" required />
+        <v-text-field v-model="fuelForm.category" label="Категория (бензин/дизель)" required />
+        <v-text-field v-model="fuelForm.price_per_liter" label="Цена/л (₽)" type="number" step="0.01" required />
+        <v-btn type="submit" color="primary">{{ fuelForm.fuel_type_id ? 'Сохранить' : 'Добавить' }}</v-btn>
+        <v-btn v-if="fuelForm.fuel_type_id" variant="text" @click="resetFuel">Отмена</v-btn>
+      </v-form>
 
-        <!-- Вкладка: Контрагенты -->
-        <v-window-item value="counterparties">
-          <v-card-title class="d-flex align-center justify-space-between flex-wrap ga-2">
-            <span>Контрагенты (грузоотправители и грузополучатели)</span>
-            <v-btn color="primary" prepend-icon="mdi-plus" @click="openCpDialog()">
-              Добавить контрагента
-            </v-btn>
-          </v-card-title>
-          <v-data-table
-            :headers="cpHeaders"
-            :items="counterparties"
-            :loading="loading"
-            item-value="counterparty_id"
-          >
-            <template #item.actions="{ item }">
-              <v-btn icon="mdi-pencil" size="small" variant="text" @click="openCpDialog(item)" />
-              <v-btn icon="mdi-delete" size="small" variant="text" color="error" @click="deleteCp(item)" />
-            </template>
-          </v-data-table>
-        </v-window-item>
-      </v-window>
-    </v-card>
+      <v-table>
+        <thead>
+          <tr><th>Название</th><th>Категория</th><th>Цена/л</th><th>Действия</th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="f in fuelTypes" :key="f.fuel_type_id">
+            <td>{{ f.name }}</td>
+            <td>{{ f.category }}</td>
+            <td>{{ f.price_per_liter }} ₽</td>
+            <td class="text-no-wrap">
+              <v-btn size="small" variant="text" @click="editFuel(f)">Изм.</v-btn>
+              <v-btn size="small" variant="text" color="error" @click="deleteFuel(f.fuel_type_id)">Удал.</v-btn>
+            </td>
+          </tr>
+        </tbody>
+      </v-table>
+    </div>
 
-    <!-- Диалог вида ГСМ -->
-    <v-dialog v-model="fuelDialog" max-width="480">
-      <v-card>
-        <v-card-title>{{ fuelForm.fuel_type_id ? 'Редактировать вид ГСМ' : 'Новый вид ГСМ' }}</v-card-title>
-        <v-card-text>
-          <v-text-field v-model="fuelForm.name" label="Название (например, АИ-95)" variant="outlined" class="mb-2" required />
-          <v-combobox
-            v-model="fuelForm.category"
-            :items="['бензин', 'дизель', 'масло', 'смазка']"
-            label="Категория"
-            variant="outlined"
-            class="mb-2"
-            required
-          />
-          <v-text-field
-            v-model="fuelForm.price_per_liter"
-            label="Цена за литр (₽)"
-            type="number"
-            step="0.01"
-            min="0"
-            variant="outlined"
-            required
-          />
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" @click="fuelDialog = false">Отмена</v-btn>
-          <v-btn color="primary" :loading="saving" @click="saveFuel">Сохранить</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+    <div v-else>
+      <v-form class="d-flex flex-wrap ga-2 mb-3" @submit.prevent="saveCp">
+        <v-text-field v-model="cpForm.name" label="Организация" required />
+        <v-text-field v-model="cpForm.address" label="Адрес" required />
+        <v-btn type="submit" color="primary">{{ cpForm.counterparty_id ? 'Сохранить' : 'Добавить' }}</v-btn>
+        <v-btn v-if="cpForm.counterparty_id" variant="text" @click="resetCp">Отмена</v-btn>
+      </v-form>
 
-    <!-- Диалог контрагента -->
-    <v-dialog v-model="cpDialog" max-width="480">
-      <v-card>
-        <v-card-title>{{ cpForm.counterparty_id ? 'Редактировать контрагента' : 'Новый контрагент' }}</v-card-title>
-        <v-card-text>
-          <v-text-field v-model="cpForm.name" label="Название организации" variant="outlined" class="mb-2" required />
-          <v-text-field v-model="cpForm.address" label="Адрес" variant="outlined" required />
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" @click="cpDialog = false">Отмена</v-btn>
-          <v-btn color="primary" :loading="saving" @click="saveCp">Сохранить</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
-  </div>
+      <v-table>
+        <thead>
+          <tr><th>Организация</th><th>Адрес</th><th>Действия</th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="c in counterparties" :key="c.counterparty_id">
+            <td>{{ c.name }}</td>
+            <td>{{ c.address }}</td>
+            <td class="text-no-wrap">
+              <v-btn size="small" variant="text" @click="editCp(c)">Изм.</v-btn>
+              <v-btn size="small" variant="text" color="error" @click="deleteCp(c.counterparty_id)">Удал.</v-btn>
+            </td>
+          </tr>
+        </tbody>
+      </v-table>
+    </div>
+  </v-card>
 </template>
 
-<script setup>
-import { onMounted, reactive, ref } from 'vue'
-import { api, extractApiError } from '@/api/client'
+<script>
+import { api, errorText } from '@/api'
 
-const tab = ref('fuelTypes')
-const fuelTypes = ref([])
-const counterparties = ref([])
-const loading = ref(false)
-const saving = ref(false)
-const error = ref('')
-
-const fuelDialog = ref(false)
-const fuelForm = reactive({ fuel_type_id: null, name: '', category: 'бензин', price_per_liter: '' })
-
-const cpDialog = ref(false)
-const cpForm = reactive({ counterparty_id: null, name: '', address: '' })
-
-const fuelHeaders = [
-  { title: 'Название', key: 'name' },
-  { title: 'Категория', key: 'category' },
-  { title: 'Цена за литр', key: 'price_per_liter' },
-  { title: 'Действия', key: 'actions', sortable: false, align: 'end' },
-]
-
-const cpHeaders = [
-  { title: 'Организация', key: 'name' },
-  { title: 'Адрес', key: 'address' },
-  { title: 'Действия', key: 'actions', sortable: false, align: 'end' },
-]
-
-async function loadAll() {
-  loading.value = true
-  error.value = ''
-  try {
-    const [fRes, cRes] = await Promise.all([
-      api.get('/fuel-types/'),
-      api.get('/counterparties/'),
-    ])
-    fuelTypes.value = fRes.data
-    counterparties.value = cRes.data
-  } catch (err) {
-    error.value = extractApiError(err, 'Не удалось загрузить справочники.')
-  } finally {
-    loading.value = false
-  }
-}
-
-function openFuelDialog(item = null) {
-  fuelForm.fuel_type_id = item ? item.fuel_type_id : null
-  fuelForm.name = item ? item.name : ''
-  fuelForm.category = item ? item.category : 'бензин'
-  fuelForm.price_per_liter = item ? item.price_per_liter : ''
-  fuelDialog.value = true
-}
-
-async function saveFuel() {
-  saving.value = true
-  error.value = ''
-  try {
-    const payload = {
-      name: fuelForm.name,
-      category: fuelForm.category,
-      price_per_liter: fuelForm.price_per_liter,
+export default {
+  name: 'ReferencesView',
+  data() {
+    return {
+      tab: 'fuel',
+      fuelTypes: [],
+      counterparties: [],
+      error: '',
+      fuelForm: { fuel_type_id: null, name: '', category: 'бензин', price_per_liter: '' },
+      cpForm: { counterparty_id: null, name: '', address: '' },
     }
-    if (fuelForm.fuel_type_id) {
-      await api.patch(`/fuel-types/${fuelForm.fuel_type_id}/`, payload)
-    } else {
-      await api.post('/fuel-types/', payload)
-    }
-    fuelDialog.value = false
-    await loadAll()
-  } catch (err) {
-    error.value = extractApiError(err, 'Не удалось сохранить вид ГСМ.')
-  } finally {
-    saving.value = false
-  }
+  },
+  mounted() {
+    this.loadData()
+  },
+  methods: {
+    async loadData() {
+      this.error = ''
+      try {
+        this.fuelTypes = (await api.get('/fuel-types/')).data
+        this.counterparties = (await api.get('/counterparties/')).data
+      } catch (err) {
+        this.error = errorText(err)
+      }
+    },
+    editFuel(f) {
+      this.fuelForm = { fuel_type_id: f.fuel_type_id, name: f.name, category: f.category, price_per_liter: f.price_per_liter }
+    },
+    resetFuel() {
+      this.fuelForm = { fuel_type_id: null, name: '', category: 'бензин', price_per_liter: '' }
+    },
+    async saveFuel() {
+      this.error = ''
+      try {
+        const data = { name: this.fuelForm.name, category: this.fuelForm.category, price_per_liter: this.fuelForm.price_per_liter }
+        if (this.fuelForm.fuel_type_id) await api.patch('/fuel-types/' + this.fuelForm.fuel_type_id + '/', data)
+        else await api.post('/fuel-types/', data)
+        this.resetFuel()
+        await this.loadData()
+      } catch (err) {
+        this.error = errorText(err)
+      }
+    },
+    async deleteFuel(id) {
+      this.error = ''
+      try {
+        await api.delete('/fuel-types/' + id + '/')
+        await this.loadData()
+      } catch (err) {
+        this.error = errorText(err)
+      }
+    },
+    editCp(c) {
+      this.cpForm = { counterparty_id: c.counterparty_id, name: c.name, address: c.address }
+    },
+    resetCp() {
+      this.cpForm = { counterparty_id: null, name: '', address: '' }
+    },
+    async saveCp() {
+      this.error = ''
+      try {
+        const data = { name: this.cpForm.name, address: this.cpForm.address }
+        if (this.cpForm.counterparty_id) await api.patch('/counterparties/' + this.cpForm.counterparty_id + '/', data)
+        else await api.post('/counterparties/', data)
+        this.resetCp()
+        await this.loadData()
+      } catch (err) {
+        this.error = errorText(err)
+      }
+    },
+    async deleteCp(id) {
+      this.error = ''
+      try {
+        await api.delete('/counterparties/' + id + '/')
+        await this.loadData()
+      } catch (err) {
+        this.error = errorText(err)
+      }
+    },
+  },
 }
-
-async function deleteFuel(item) {
-  if (!confirm(`Удалить вид ГСМ «${item.name}»?`)) return
-  error.value = ''
-  try {
-    await api.delete(`/fuel-types/${item.fuel_type_id}/`)
-    await loadAll()
-  } catch (err) {
-    error.value = extractApiError(err, 'Не удалось удалить вид ГСМ.')
-  }
-}
-
-function openCpDialog(item = null) {
-  cpForm.counterparty_id = item ? item.counterparty_id : null
-  cpForm.name = item ? item.name : ''
-  cpForm.address = item ? item.address : ''
-  cpDialog.value = true
-}
-
-async function saveCp() {
-  saving.value = true
-  error.value = ''
-  try {
-    const payload = { name: cpForm.name, address: cpForm.address }
-    if (cpForm.counterparty_id) {
-      await api.patch(`/counterparties/${cpForm.counterparty_id}/`, payload)
-    } else {
-      await api.post('/counterparties/', payload)
-    }
-    cpDialog.value = false
-    await loadAll()
-  } catch (err) {
-    error.value = extractApiError(err, 'Не удалось сохранить контрагента.')
-  } finally {
-    saving.value = false
-  }
-}
-
-async function deleteCp(item) {
-  if (!confirm(`Удалить контрагента «${item.name}»?`)) return
-  error.value = ''
-  try {
-    await api.delete(`/counterparties/${item.counterparty_id}/`)
-    await loadAll()
-  } catch (err) {
-    error.value = extractApiError(err, 'Не удалось удалить контрагента.')
-  }
-}
-
-onMounted(loadAll)
 </script>

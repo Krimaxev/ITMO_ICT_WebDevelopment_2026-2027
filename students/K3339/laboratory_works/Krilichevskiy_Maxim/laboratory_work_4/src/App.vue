@@ -1,140 +1,69 @@
 <template>
   <v-app>
-    <!-- Боковое меню и верхняя панель показываются только авторизованному пользователю -->
-    <v-navigation-drawer
-      v-if="loggedIn"
-      v-model="drawer"
-      app
-      class="no-print"
-    >
-      <v-list-item
-        title="Учёт ГСМ"
-        prepend-icon="mdi-gas-station"
-        class="py-3"
-      />
-      <v-divider />
-
-      <v-list density="comfortable" nav>
-        <v-list-subheader>Предприятие</v-list-subheader>
-        <v-list-item
-          to="/autobases"
-          prepend-icon="mdi-garage-variant"
-          title="Автобазы и гаражи"
-        />
-        <v-list-item
-          to="/cars"
-          prepend-icon="mdi-truck"
-          title="Автомобили"
-        />
-        <v-list-item
-          to="/staff"
-          prepend-icon="mdi-account-group"
-          title="Персонал"
-        />
-        <v-list-item
-          to="/references"
-          prepend-icon="mdi-book-open-variant"
-          title="Справочники"
-        />
-
+    <v-navigation-drawer v-if="auth.token" v-model="drawer" app class="no-print">
+      <v-list nav>
+        <v-list-item title="Учёт ГСМ" prepend-icon="mdi-gas-station" />
         <v-divider class="my-2" />
-        <v-list-subheader>Документы</v-list-subheader>
-        <v-list-item
-          to="/waybills"
-          prepend-icon="mdi-file-document-outline"
-          title="Путевые листы"
-        />
-        <v-list-item
-          to="/sheets"
-          prepend-icon="mdi-clipboard-list-outline"
-          title="Раздаточные ведомости"
-        />
-
+        <v-list-item to="/autobases" title="Автобазы и гаражи" prepend-icon="mdi-garage-variant" />
+        <v-list-item to="/cars" title="Автомобили" prepend-icon="mdi-truck" />
+        <v-list-item to="/staff" title="Персонал" prepend-icon="mdi-account-group" />
+        <v-list-item to="/references" title="Справочники" prepend-icon="mdi-book-open-variant" />
+        <v-list-item to="/waybills" title="Путевые листы" prepend-icon="mdi-file-document-outline" />
+        <v-list-item to="/sheets" title="Раздаточные ведомости" prepend-icon="mdi-clipboard-list-outline" />
+        <v-list-item to="/queries" title="Запросы" prepend-icon="mdi-database-search" />
+        <v-list-item to="/report" title="Отчёт" prepend-icon="mdi-chart-box-outline" />
         <v-divider class="my-2" />
-        <v-list-subheader>Аналитика</v-list-subheader>
-        <v-list-item
-          to="/queries"
-          prepend-icon="mdi-database-search"
-          title="Запросы"
-        />
-        <v-list-item
-          to="/report"
-          prepend-icon="mdi-chart-box-outline"
-          title="Отчёт"
-        />
-
-        <v-divider class="my-2" />
-        <v-list-item
-          to="/profile"
-          prepend-icon="mdi-account-circle-outline"
-          title="Профиль"
-        />
+        <v-list-item to="/profile" title="Профиль" prepend-icon="mdi-account-circle-outline" />
       </v-list>
     </v-navigation-drawer>
 
-    <v-app-bar v-if="loggedIn" color="primary" density="comfortable" class="no-print">
+    <v-app-bar v-if="auth.token" color="primary" class="no-print">
       <v-app-bar-nav-icon @click="drawer = !drawer" />
-      <v-toolbar-title>{{ pageTitle }}</v-toolbar-title>
+      <v-toolbar-title>{{ $route.meta.title || 'Учёт ГСМ' }}</v-toolbar-title>
       <v-spacer />
-      <v-btn
-        v-if="authState.user"
-        to="/profile"
-        variant="text"
-        prepend-icon="mdi-account"
-      >
-        {{ authState.user.username }}
-      </v-btn>
-      <v-btn
-        variant="text"
-        prepend-icon="mdi-logout"
-        @click="handleLogout"
-      >
-        Выход
-      </v-btn>
+      <v-btn v-if="auth.user" to="/profile" variant="text">{{ auth.user.username }}</v-btn>
+      <v-btn variant="text" @click="logout">Выход</v-btn>
     </v-app-bar>
 
     <v-main class="bg-grey-lighten-4">
-      <v-container fluid class="pa-4 pa-md-6">
+      <v-container fluid class="pa-4">
         <router-view />
       </v-container>
     </v-main>
   </v-app>
 </template>
 
-<script setup>
-import { computed, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { authState, fetchCurrentUser, isAuthenticated, logout } from '@/stores/auth'
+<script>
+import { api, auth, loadMe, saveToken } from '@/api'
 
-const drawer = ref(true)
-const route = useRoute()
-const router = useRouter()
-
-const loggedIn = computed(() => isAuthenticated())
-const pageTitle = computed(() => route.meta?.title || 'Учёт ГСМ')
-
-onMounted(() => {
-  if (authState.token && !authState.user) {
-    fetchCurrentUser().catch(() => {
-      router.push('/login')
-    })
-  }
-})
-
-async function handleLogout() {
-  await logout()
-  router.push('/login')
+export default {
+  name: 'App',
+  data() {
+    return {
+      drawer: true,
+      auth: auth,
+    }
+  },
+  mounted() {
+    if (auth.token && !auth.user) {
+      loadMe().catch(() => this.$router.push('/login'))
+    }
+  },
+  methods: {
+    async logout() {
+      try {
+        await api.post('/auth/token/logout/')
+      } catch (e) {}
+      saveToken('')
+      this.$router.push('/login')
+    },
+  },
 }
 </script>
 
 <style>
 @media print {
-  .no-print {
-    display: none !important;
-  }
-  .v-main {
-    padding: 0 !important;
-    background: #fff !important;
-  }
+  .no-print { display: none !important; }
+  .v-main { padding: 0 !important; background: #fff !important; }
 }
 </style>

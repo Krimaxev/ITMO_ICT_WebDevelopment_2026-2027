@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { isAuthenticated } from '@/stores/auth'
+import { auth } from '@/api'
 
 import LoginView from '@/views/LoginView.vue'
 import RegisterView from '@/views/RegisterView.vue'
@@ -14,92 +14,29 @@ import QueriesView from '@/views/QueriesView.vue'
 import ReportView from '@/views/ReportView.vue'
 
 const routes = [
-  {
-    path: '/',
-    redirect: () => (isAuthenticated() ? '/autobases' : '/login'),
-  },
-  {
-    path: '/login',
-    name: 'login',
-    component: LoginView,
-    meta: { guestOnly: true, title: 'Вход' },
-  },
-  {
-    path: '/register',
-    name: 'register',
-    component: RegisterView,
-    meta: { guestOnly: true, title: 'Регистрация' },
-  },
-  {
-    path: '/profile',
-    name: 'profile',
-    component: ProfileView,
-    meta: { requiresAuth: true, title: 'Профиль сотрудника' },
-  },
-  {
-    path: '/autobases',
-    name: 'autobases',
-    component: AutobasesView,
-    meta: { requiresAuth: true, title: 'Автобазы и гаражи' },
-  },
-  {
-    path: '/cars',
-    name: 'cars',
-    component: CarsView,
-    meta: { requiresAuth: true, title: 'Автомобили' },
-  },
-  {
-    path: '/staff',
-    name: 'staff',
-    component: StaffView,
-    meta: { requiresAuth: true, title: 'Персонал' },
-  },
-  {
-    path: '/references',
-    name: 'references',
-    component: ReferencesView,
-    meta: { requiresAuth: true, title: 'Справочники' },
-  },
-  {
-    path: '/waybills',
-    name: 'waybills',
-    component: WaybillsView,
-    meta: { requiresAuth: true, title: 'Путевые листы' },
-  },
-  {
-    path: '/sheets',
-    name: 'sheets',
-    component: DistributionSheetsView,
-    meta: { requiresAuth: true, title: 'Раздаточные ведомости' },
-  },
-  {
-    path: '/queries',
-    name: 'queries',
-    component: QueriesView,
-    meta: { requiresAuth: true, title: 'Аналитические запросы' },
-  },
-  {
-    path: '/report',
-    name: 'report',
-    component: ReportView,
-    meta: { requiresAuth: true, title: 'Отчёт по ГСМ' },
-  },
+  { path: '/', redirect: '/autobases' },
+  { path: '/login', component: LoginView, meta: { guest: true, title: 'Вход' } },
+  { path: '/register', component: RegisterView, meta: { guest: true, title: 'Регистрация' } },
+  { path: '/profile', component: ProfileView, meta: { auth: true, title: 'Профиль' } },
+  { path: '/autobases', component: AutobasesView, meta: { auth: true, title: 'Автобазы и гаражи' } },
+  { path: '/cars', component: CarsView, meta: { auth: true, title: 'Автомобили' } },
+  { path: '/staff', component: StaffView, meta: { auth: true, title: 'Персонал' } },
+  { path: '/references', component: ReferencesView, meta: { auth: true, title: 'Справочники' } },
+  { path: '/waybills', component: WaybillsView, meta: { auth: true, title: 'Путевые листы' } },
+  { path: '/sheets', component: DistributionSheetsView, meta: { auth: true, title: 'Раздаточные ведомости' } },
+  { path: '/queries', component: QueriesView, meta: { auth: true, title: 'Запросы' } },
+  { path: '/report', component: ReportView, meta: { auth: true, title: 'Отчёт' } },
 ]
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
-  routes,
+  routes: routes,
 })
 
-// Навигационный guard: защищает приватные страницы от неавторизованных пользователей.
-router.beforeEach((to) => {
-  const authed = isAuthenticated()
-  if (to.meta.requiresAuth && !authed) {
-    return { name: 'login', query: { redirect: to.fullPath } }
-  }
-  if (to.meta.guestOnly && authed) {
-    return { name: 'autobases' }
-  }
+// Не пускаем без токена на закрытые страницы, а вошедшего уводим с /login.
+router.beforeEach(function (to) {
+  if (to.meta.auth && !auth.token) return '/login'
+  if (to.meta.guest && auth.token) return '/autobases'
 })
 
 export default router
